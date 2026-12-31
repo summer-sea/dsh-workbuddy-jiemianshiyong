@@ -397,8 +397,8 @@ window.__ModuleLoader__.load({
                 model: guiModel || undefined,
                 openTitle: guiOpen ? guiOpen.title : undefined,
                 newTask: !guiOpen,
-                pollMs: 900,
-                idlePolls: 5,
+                pollMs: 350,
+                idlePolls: 13,
               },
               (eventName, payload) => {
                 if (eventName === 'delta' && payload && payload.text) {

@@ -162,6 +162,10 @@ start → newTask → sent → anchor → delta("正常") → done
 把助手最后一条的增量当 `delta` 推出去（文本不再是前缀增长时改发 `replace` 整段替换），
 连续 `idlePolls` 次无增长即判定结束。
 
+默认 `pollMs: 350`、`idlePolls: 13`（≈4.5s 结束判定，服务端下限 150ms）。
+轮询使用 `readTailViaGui`（`compact` 模式）：锚点与最后一条助手文本都在页面内算出，
+只回传 `tail` 而不回传整份 `messages`，避免长会话时每轮 CDP 传输拖慢刷新。
+
 ## 积分模型（实测清单，2026-10-08）
 
 WB 的模型菜单里每个模型都带**积分倍率**，倍率越低越省，`0x` 就是免费：

@@ -771,7 +771,8 @@ export async function setModelViaGui(config, wanted) {
  * 于是面板"还没回答完就弹出上一个历史对话的内容"（用户报的 bug）。
  * 只认锚点之后的助手消息，就与"当前是哪段对话"解耦。
  */
-export function scriptReadAnchored(userText) {
+export function scriptReadAnchored(userText, opts) {
+  const compact = !!(opts && opts.compact);
   const raw = String(userText || '').replace(/\s+/g, ' ').trim();
   const needle = JSON.stringify(raw.slice(0, 24));
   return `(() => {
@@ -809,14 +810,21 @@ export function scriptReadAnchored(userText) {
         if (clean(messages[i].text).slice(0, needle.length) === needle) { anchor = i; break; }
       }
     }
+    let tail = '';
+    if (anchor >= 0) {
+      for (let i = anchor + 1; i < messages.length; i += 1) {
+        if (messages[i].role === 'assistant') tail = messages[i].text;
+      }
+    }
     return {
       ok: true,
       selectedTitle,
       anchor,
       total: messages.length,
+      tail,
+      hidden: document.hidden${compact ? '' : `,
       userCount: messages.filter((m) => m.role === 'user').length,
-      messages,
-      hidden: document.hidden,
+      messages`},
     };
   })()`;
 }
@@ -825,6 +833,14 @@ export function scriptReadAnchored(userText) {
 export async function readAnchoredViaGui(config, userText) {
   return withPage(config, async (h) => {
     const r = await h.evaluate(scriptReadAnchored(userText));
+    return r || { ok: false, reason: 'no result' };
+  });
+}
+
+/** 轻量轮询读取：只回传锚点之后最后一条助手文本，不回传整份 messages，降低 CDP 传输开销。 */
+export async function readTailViaGui(config, userText) {
+  return withPage(config, async (h) => {
+    const r = await h.evaluate(scriptReadAnchored(userText, { compact: true }));
     return r || { ok: false, reason: 'no result' };
   });
 }

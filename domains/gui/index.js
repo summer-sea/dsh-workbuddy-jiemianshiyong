@@ -28,7 +28,7 @@ import {
   newTaskViaGui,
   openViaGui,
   readViaGui,
-  readAnchoredViaGui,
+  readTailViaGui,
   readRichViaGui,
   relaunchWorkbuddy,
   restoreWorkbuddyWindow,
@@ -346,8 +346,8 @@ export function apply(ctx, rawConfig) {
           closed = true;
         });
 
-        const pollMs = Math.max(300, Number(body.pollMs) || 900);
-        const idlePolls = Math.max(1, Number(body.idlePolls) || 5);
+        const pollMs = Math.max(150, Number(body.pollMs) || 350);
+        const idlePolls = Math.max(1, Number(body.idlePolls) || 13);
         const maxMs = Math.max(5000, Number(body.maxMs) || 600000);
 
         try {
@@ -402,8 +402,7 @@ export function apply(ctx, rawConfig) {
           const started = Date.now();
           while (!closed && Date.now() - started < maxMs) {
             await sleep(pollMs);
-            const r = await readAnchoredViaGui(config, text);
-            const msgs = (r && r.messages) || [];
+            const r = await readTailViaGui(config, text);
             if (!r || r.ok === false || r.anchor < 0) {
               // 我发的那条还没出现在界面里（正在切会话）——**什么都不推**，等锚点
               sawAnchorPolls += 1;
@@ -418,9 +417,8 @@ export function apply(ctx, rawConfig) {
               anchored = true;
               write('anchor', { selectedTitle: r.selectedTitle, anchor: r.anchor, total: r.total });
             }
-            // 只认锚点之后的助手消息
-            const after = msgs.slice(r.anchor + 1).filter((m) => m.role === 'assistant');
-            const now = after.length ? String(after[after.length - 1].text || '') : '';
+            // 只认锚点之后最后一条助手消息（页面内算好，只回传 tail）
+            const now = String(r.tail || '');
             if (now.length > last.length && now.startsWith(last)) {
               write('delta', { text: now.slice(last.length) });
               last = now;
