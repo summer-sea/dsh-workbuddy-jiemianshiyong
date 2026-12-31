@@ -22,6 +22,31 @@ window.__ModuleLoader__.load({
     const TRANSPORT_KEY = 'dsh-wb-chat:transport';
     const MODEL_KEY = 'dsh-wb-chat:model';
 
+    /**
+     * WB 模型按钮的 aria-label（`Select model: Hy4.1 flash`）与菜单行名
+     * （`Hy4.1 flash new`）经常不完全一致：按钮会省略 `new` 之类的角标。
+     * 用归一化匹配把两者对齐，避免 `<select value>` 悬空而回退显示首个选项。
+     */
+    const normModel = (s) =>
+      String(s || '')
+        .replace(/^Select model:\s*/i, '')
+        .replace(/\bnew\b/gi, ' ')
+        .replace(/限时免费|夜间免费|夜间折扣|订阅优先|免费/g, ' ')
+        .replace(/[\s_\-.]+/g, '')
+        .toLowerCase();
+    const matchModel = (list, wanted) => {
+      const n = normModel(wanted);
+      if (!n || !Array.isArray(list)) return null;
+      return (
+        list.find((m) => normModel(m.name) === n) ||
+        list.find((m) => {
+          const mn = normModel(m.name);
+          return mn && (mn.includes(n) || n.includes(mn));
+        }) ||
+        null
+      );
+    };
+
     const T = {
       text: 'var(--dsw-alias-label-primary)',
       dim: 'var(--dsw-alias-label-secondary)',
@@ -234,9 +259,18 @@ window.__ModuleLoader__.load({
               setGuiModels(data.models);
               const current = String(data.current || '').replace(/^Select model:\s*/, '');
               setGuiModel((prev) => {
-                const wanted = prev || current;
-                const hit = data.models.find((m) => m.name === wanted);
-                return (hit || data.models.find((m) => m.name === current) || {}).name || wanted;
+                const hit =
+                  matchModel(data.models, prev) ||
+                  matchModel(data.models, current) ||
+                  data.models.find((m) => m.selected) ||
+                  data.models[0];
+                const resolved = hit ? hit.name : prev || current;
+                try {
+                  window.localStorage.setItem(MODEL_KEY, resolved);
+                } catch {
+                  /* ignore */
+                }
+                return resolved;
               });
             }
           })
@@ -371,8 +405,10 @@ window.__ModuleLoader__.load({
                   patchLast((last) => ({ text: (last.text || '') + payload.text }));
                 } else if (eventName === 'replace' && payload) {
                   patchLast(() => ({ text: String(payload.text || '') }));
-                } else if (eventName === 'model' && payload && payload.ok && payload.after) {
-                  const next = String(payload.after).replace(/^Select model:\s*/, '');
+                } else if (eventName === 'model' && payload && payload.ok && (payload.picked || payload.after)) {
+                  const next = payload.picked
+                    || (matchModel(guiModels, payload.after) || {}).name
+                    || String(payload.after).replace(/^Select model:\s*/, '');
                   setGuiModel(next);
                 } else if (eventName === 'window' && payload) {
                   // 宿主在发消息前会把最小化的 WB 窗口调出来（否则界面不重绘，看起来像"没渲染"）
@@ -478,7 +514,11 @@ window.__ModuleLoader__.load({
           .then((r) => r.json())
           .then((data) => {
             if (data && data.ok === false) setError(`切模型失败：${data.reason || '未知原因'}`);
-            else if (data && data.after) setGuiModel(String(data.after).replace(/^Select model:\s*/, ''));
+            else if (data && data.picked) setGuiModel(data.picked);
+            else if (data && data.after) {
+              const hit = matchModel(guiModels, data.after);
+              setGuiModel(hit ? hit.name : String(data.after).replace(/^Select model:\s*/, ''));
+            }
           })
           .catch((e) => setError(`切模型失败：${String((e && e.message) || e)}`));
       };

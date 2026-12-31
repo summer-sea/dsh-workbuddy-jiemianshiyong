@@ -660,14 +660,20 @@ export const SCRIPT_MODEL_TRIGGER = `(() => {
  * 读模型菜单。结构（实测）：菜单 `.cr-model-selector__menu`，
  * 模型行是 `.cr-model-selector__list` 下的**无 class div**，文本形如
  * `Deepseek-V4.1-Flash 夜间折扣 0.11x`（名称 + 标签 + **积分倍率**）。
- * 前两项是 `Max 模式`（开关）与「配置自定义模型」，不是模型。
+ *
+ * 注意：列表前几行可能是 Max 模式的档位（`快速 0.15x` / `均衡 0.50x` / `极致 1.00x`），
+ * 它们用 `wb-icon` 图标且名称固定为这三个词，不是真实模型。必须排除，
+ * 否则下拉框会混进档位，且因为档位排在首位，模型名对不上时浏览器会回退显示「快速」。
+ * （不能靠 `aria-haspopup="menu"` 区分：实测所有行都带这个属性。）
  */
 export const SCRIPT_MODEL_ROWS = `(() => {
   const clean = (s) => String(s || '').replace(/\\s+/g, ' ').trim();
   const list = document.querySelector('.cr-model-selector__list');
   if (!list) return { open: false, rows: [] };
   const badgeWords = ['夜间免费', '限时免费', '夜间折扣', '订阅优先', '免费'];
+  const tierNames = ['快速', '均衡', '极致'];
   const rows = [...list.children].map((el, i) => {
+    const item = el.querySelector('.cr-model-selector__item') || el;
     const label = clean(el.innerText);
     const m = label.match(/([\\d.]+)\\s*x\\s*$/i);
     const multiplier = m ? Number(m[1]) : null;
@@ -680,9 +686,11 @@ export const SCRIPT_MODEL_ROWS = `(() => {
       name,
       multiplier,
       badge: label.replace(name, '').replace(m ? m[0] : '', '').trim(),
+      selected: item.getAttribute('aria-selected') === 'true',
+      tier: Boolean(item.querySelector('span.wb-icon')) && tierNames.includes(name),
       rect: { x: r.x, y: r.y, w: r.width, h: r.height },
     };
-  }).filter((x) => x.label);
+  }).filter((x) => x.label && !x.tier && !tierNames.includes(x.name));
   return { open: true, count: rows.length, rows };
 })()`;
 

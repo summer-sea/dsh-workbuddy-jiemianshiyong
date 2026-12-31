@@ -185,6 +185,13 @@ Kimi-K3                1.62x
 
 菜单结构：`.cr-model-selector__menu`，模型行是 `.cr-model-selector__list` 下的**无 class div**，
 文本形如 `Deepseek-V4.1-Flash 夜间折扣 0.11x`；前两项是 `Max 模式`（开关）与「配置自定义模型」，不是模型。
+
+**2026-12-31 实测补充**：菜单顶部还可能有 Max 模式档位行（`快速 0.15x` / `均衡 0.50x` / `极致 1.00x`），
+它们用 `wb-icon` 图标且名称固定为这三个词，不是模型（所有行都带 `aria-haspopup="menu"`，不能靠它区分）。
+`SCRIPT_MODEL_ROWS` 已排除这类行；
+同时 WB 按钮标签会省略 `new` 等角标（如按钮 `Select model: Hy4.1 flash` 对应菜单行 `Hy4.1 flash new 限时免费 0.00x`），
+客户端对模型名做归一化匹配，避免 `<select>` 的 value 悬空而回退显示首个选项（「快速」）。
+
 选完**标签刷新有延迟**（实测偶尔 900 ms 还没变），所以 `setModelViaGui` 会轮询最多约 4 s 再判定。
 
 ## 实测验收（2026-10-08，17/17）
